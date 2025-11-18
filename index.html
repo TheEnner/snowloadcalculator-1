@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор нагрузок на кровлю</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        header {
+            grid-column: 1 / -1;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            color: #bb86fc;
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+        }
+        
+        h2 {
+            color: #bb86fc;
+            margin-bottom: 15px;
+            font-size: 1.4rem;
+        }
+        
+        .calculator {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        label {
+            display: block;
+            margin: 10px 0 5px;
+            font-weight: 500;
+        }
+        
+        input {
+            width: 100%;
+            padding: 10px;
+            background-color: #2d2d2d;
+            border: 1px solid #444;
+            border-radius: 5px;
+            color: #e0e0e0;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #bb86fc;
+            box-shadow: 0 0 0 2px rgba(187, 134, 252, 0.3);
+        }
+        
+        button {
+            background-color: #bb86fc;
+            color: #121212;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 16px;
+            margin-top: 10px;
+            transition: background-color 0.3s;
+            width: 100%;
+        }
+        
+        button:hover {
+            background-color: #9d5fd3;
+        }
+        
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #2d2d2d;
+            border-radius: 5px;
+            font-weight: bold;
+            border-left: 4px solid #bb86fc;
+        }
+        
+        #model-container {
+            width: 100%;
+            height: 400px;
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        .model-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .model-controls button {
+            flex: 1;
+            margin-top: 0;
+        }
+        
+        .total-result {
+            grid-column: 1 / -1;
+            background-color: #1e1e1e;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        
+        .student-info {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 15px;
+            background-color: #1e1e1e;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-top: 2px solid #bb86fc;
+        }
+        
+        .student-info p {
+            margin: 5px 0;
+            color: #bb86fc;
+            font-weight: bold;
+        }
+        
+        .instructions {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #aaa;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Калькулятор нагрузок на кровлю</h1>
+            <p>Расчет снеговой и ветровой нагрузки на кровлю здания</p>
+        </header>
+        
+        <div class="calculator">
+            <h2>Снеговая нагрузка</h2>
+            <label for="height">Высота снега (м):</label>
+            <input type="number" id="height" min="0" step="0.01" placeholder="0.5">
+            
+            <label for="density">Плотность снега (кг/м³):</label>
+            <input type="number" id="density" min="0" step="0.1" placeholder="200">
+            
+            <button onclick="calculateSnowLoad()">Рассчитать снеговую нагрузку</button>
+            
+            <div id="snowResult" class="result"></div>
+        </div>
+        
+        <div class="calculator">
+            <h2>Общая снеговая нагрузка</h2>
+            <label for="snowLoad">Снеговая нагрузка (кг/м²):</label>
+            <input type="number" id="snowLoad" min="0" step="0.1" placeholder="100">
+            
+            <label for="angle">Угол наклона крыши (градусы):</label>
+            <input type="number" id="angle" min="0" max="90" step="0.1" placeholder="30">
+            
+            <label for="area">Площадь крыши (м²):</label>
+            <input type="number" id="area" min="0" step="0.1" placeholder="80">
+            
+            <button onclick="calculateTotalSnowLoad()">Рассчитать общую нагрузку</button>
+            
+            <div id="totalSnowResult" class="result"></div>
+        </div>
+        
+        <div class="calculator">
+            <h2>Ветровая нагрузка</h2>
+            <label for="windSpeed">Скорость ветра (м/с):</label>
+            <input type="number" id="windSpeed" min="0" step="0.1" placeholder="20">
+            
+            <label for="windCoefficient">Аэродинамический коэффициент:</label>
+            <input type="number" id="windCoefficient" min="0" step="0.01" value="0.8">
+            
+            <label for="roofAreaWind">Площадь крыши (м²):</label>
+            <input type="number" id="roofAreaWind" min="0" step="0.1" placeholder="80">
+            
+            <button onclick="calculateWindLoad()">Рассчитать ветровую нагрузку</button>
+            
+            <div id="windResult" class="result"></div>
+        </div>
+        
+        <div>
+            <div id="model-container"></div>
+            <div class="instructions">
+                Управление мышью: ЛКМ - вращение, ПКМ - панорамирование, Колесо - масштаб
+            </div>
+            <div class="model-controls">
+                <button onclick="resetCamera()">Сбросить вид</button>
+                <button onclick="toggleWireframe()">Каркас/Поверхность</button>
+            </div>
+            
+            <div class="calculator">
+                <h2>Параметры кровли</h2>
+                <label for="roofLength">Длина крыши (м):</label>
+                <input type="number" id="roofLength" min="0" step="0.1" value="10">
+                
+                <label for="roofWidth">Ширина крыши (м):</label>
+                <input type="number" id="roofWidth" min="0" step="0.1" value="8">
+                
+                <label for="roofHeight">Высота стен (м):</label>
+                <input type="number" id="roofHeight" min="0" step="0.1" value="3">
+                
+                <label for="roofPitch">Уклон крыши (градусы):</label>
+                <input type="number" id="roofPitch" min="0" max="90" step="1" value="30">
+                
+                <button onclick="updateModel()">Обновить модель</button>
+            </div>
+        </div>
+        
+        <div class="total-result">
+            <h2>Общая нагрузка на кровлю</h2>
+            <div id="totalLoadResult" class="result">
+                Введите данные и выполните расчеты для получения результата
+            </div>
+        </div>
+        
+        <div class="student-info">
+            <p>Выполнил: Студент ККрита 9САД1.25 Рабиев С.М.</p>
+            <p>Год: 2025</p>
+        </div>
+    </div>
+
+    <script>
+        // Переменные для Three.js
+        let scene, camera, renderer, house, controls;
+        let isWireframe = false;
+        
+        // Инициализация Three.js сцены
+        function initThreeJS() {
+            const container = document.getElementById('model-container');
+            
+            // Создание сцены
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1e1e1e);
+            
+            // Создание камеры
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(15, 10, 15);
+            
+            // Создание рендерера
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+            
+            // Добавление OrbitControls для управления мышью
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // Освещение
+            const ambientLight = new THREE.AmbientLight(0xbb86fc, 0.4);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 5);
+            scene.add(directionalLight);
+            
+            const pointLight = new THREE.PointLight(0xbb86fc, 0.5, 100);
+            pointLight.position.set(0, 10, 0);
+            scene.add(pointLight);
+            
+            // Сетка для лучшего восприятия пространства
+            const gridHelper = new THREE.GridHelper(30, 30, 0x444444, 0x222222);
+            scene.add(gridHelper);
+            
+            // Создание модели дома
+            createHouse();
+            
+            // Обработчик изменения размера окна
+            window.addEventListener('resize', onWindowResize);
+            
+            // Запуск анимации
+            animate();
+        }
+        
+        // Создание модели дома
+        function createHouse() {
+            // Очистка предыдущей модели
+            if (house) scene.remove(house);
+            
+            // Получение параметров из формы
+            const length = parseFloat(document.getElementById('roofLength').value) || 10;
+            const width = parseFloat(document.getElementById('roofWidth').value) || 8;
+            const height = parseFloat(document.getElementById('roofHeight').value) || 3;
+            const pitch = parseFloat(document.getElementById('roofPitch').value) || 30;
+            
+            // Создание группы для дома
+            house = new THREE.Group();
+            
+            // Создание основания дома
+            const baseGeometry = new THREE.BoxGeometry(length, 0.5, width);
+            const baseMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x666666,
+                wireframe: isWireframe
+            });
+            const base = new THREE.Mesh(baseGeometry, baseMaterial);
+            base.position.y = 0.25;
+            house.add(base);
+            
+            // Создание стен
+            const wallMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x444444,
+                wireframe: isWireframe
+            });
+            
+            // Передняя стена (с окном)
+            const frontWallGeometry = new THREE.BoxGeometry(length, height, 0.3);
+            const frontWall = new THREE.Mesh(frontWallGeometry, wallMaterial);
+            frontWall.position.set(0, height/2, width/2);
+            house.add(frontWall);
+            
+            // Задняя стена
+            const backWall = new THREE.Mesh(frontWallGeometry, wallMaterial);
+            backWall.position.set(0, height/2, -width/2);
+            house.add(backWall);
+            
+            // Боковые стены
+            const sideWallGeometry = new THREE.BoxGeometry(0.3, height, width);
+            const leftWall = new THREE.Mesh(sideWallGeometry, wallMaterial);
+            leftWall.position.set(-length/2, height/2, 0);
+            house.add(leftWall);
+            
+            const rightWall = new THREE.Mesh(sideWallGeometry, wallMaterial);
+            rightWall.position.set(length/2, height/2, 0);
+            house.add(rightWall);
+            
+            // Создание крыши (двускатная)
+            const roofMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0xbb86fc,
+                wireframe: isWireframe
+            });
+            
+            // Расчет высоты крыши на основе уклона
+            const roofHeight = (width / 2) * Math.tan(pitch * Math.PI / 180);
+            
+            // Создание геометрии крыши с объемом
+            const roofThickness = 0.2; // Толщина крыши
+            const roofGeometry = createRoofGeometry(length, width, roofHeight, roofThickness);
+            
+            const roof = new THREE.Mesh(roofGeometry, roofMaterial);
+            roof.position.y = height;
+            house.add(roof);
+            
+            // Добавление внутренних стен для заполнения объема
+            const innerWallMaterial = new THREE.MeshPhongMaterial({ 
+                color: 0x333333,
+                wireframe: isWireframe,
+                transparent: true,
+                opacity: 0.7
+            });
+            
+            // Внутренние стены
+            const innerWallGeometry = new THREE.BoxGeometry(length - 0.6, height - 0.3, 0.2);
+            const innerWall = new THREE.Mesh(innerWallGeometry, innerWallMaterial);
+            innerWall.position.set(0, height/2, 0);
+            house.add(innerWall);
+            
+            // Добавление дома на сцену
+            scene.add(house);
+        }
+        
+        // Создание объемной геометрии крыши
+        function createRoofGeometry(length, width, height, thickness) {
+            // Создаем основную геометрию крыши
+            const roofGeometry = new THREE.BufferGeometry();
+            
+            // Вершины для объемной крыши
+            const vertices = new Float32Array([
+                // Нижняя плоскость - передний треугольник
+                -length/2, 0, -width/2,  // 0
+                length/2, 0, -width/2,   // 1
+                -length/2, 0, width/2,   // 2
+                length/2, 0, width/2,    // 3
+                
+                // Верхняя плоскость - конек
+                -length/2, height, 0,    // 4
+                length/2, height, 0,     // 5
+                
+                // Нижняя плоскость смещенная (для толщины)
+                -length/2, -thickness, -width/2,  // 6
+                length/2, -thickness, -width/2,   // 7
+                -length/2, -thickness, width/2,   // 8
+                length/2, -thickness, width/2,    // 9
+                
+                // Верхняя плоскость смещенная (для толщины)
+                -length/2, height-thickness, 0,   // 10
+                length/2, height-thickness, 0,    // 11
+            ]);
+            
+            // Индексы для треугольников (объемная крыша)
+            const indices = [
+                // Передний скат (внешний)
+                0, 1, 4,
+                1, 5, 4,
+                
+                // Задний скат (внешний)
+                2, 3, 5,
+                2, 5, 4,
+                
+                // Боковые треугольники (внешние)
+                0, 2, 4,
+                1, 3, 5,
+                
+                // Передний скат (внутренний)
+                6, 7, 10,
+                7, 11, 10,
+                
+                // Задний скат (внутренний)
+                8, 9, 11,
+                8, 11, 10,
+                
+                // Боковые треугольники (внутренние)
+                6, 8, 10,
+                7, 9, 11,
+                
+                // Боковые грани крыши
+                0, 1, 7, 0, 7, 6,  // передняя
+                2, 3, 9, 2, 9, 8,  // задняя
+                0, 2, 8, 0, 8, 6,  // левая
+                1, 3, 9, 1, 9, 7,  // правая
+                
+                // Верхние грани
+                4, 5, 11, 4, 11, 10, // верх
+            ];
+            
+            roofGeometry.setIndex(indices);
+            roofGeometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+            roofGeometry.computeVertexNormals();
+            
+            return roofGeometry;
+        }
+        
+        // Анимация
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); // требуется, если controls.enableDamping = true
+            renderer.render(scene, camera);
+        }
+        
+        // Обработчик изменения размера окна
+        function onWindowResize() {
+            const container = document.getElementById('model-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+        
+        // Функции управления моделью
+        function resetCamera() {
+            controls.reset();
+        }
+        
+        function toggleWireframe() {
+            isWireframe = !isWireframe;
+            createHouse(); // Пересоздаем модель с новым режимом отображения
+        }
+        
+        function updateModel() {
+            createHouse();
+            
+            // Обновляем площади в других формах
+            const length = parseFloat(document.getElementById('roofLength').value) || 10;
+            const width = parseFloat(document.getElementById('roofWidth').value) || 8;
+            const pitch = parseFloat(document.getElementById('roofPitch').value) || 30;
+            
+            // Площадь проекции крыши
+            const projectionArea = length * width;
+            
+            // Площадь поверхности крыши (два ската)
+            const roofHeight = (width / 2) * Math.tan(pitch * Math.PI / 180);
+            const slopeLength = Math.sqrt(Math.pow(width/2, 2) + Math.pow(roofHeight, 2));
+            const roofArea = 2 * length * slopeLength;
+            
+            document.getElementById('area').value = projectionArea.toFixed(2);
+            document.getElementById('roofAreaWind').value = roofArea.toFixed(2);
+        }
+        
+        // Функции расчета нагрузок
+        function calculateSnowLoad() {
+            const height = parseFloat(document.getElementById('height').value);
+            const density = parseFloat(document.getElementById('density').value);
+            
+            if (isNaN(height) || isNaN(density) || height <= 0 || density <= 0) {
+                document.getElementById('snowResult').innerText = 'Пожалуйста, введите корректные значения.';
+                return;
+            }
+            
+            const snowLoad = height * density;
+            document.getElementById('snowResult').innerText = `Снеговая нагрузка: ${snowLoad.toFixed(2)} кг/м²`;
+            document.getElementById('snowLoad').value = snowLoad.toFixed(2);
+            
+            calculateTotalLoad();
+        }
+        
+        function calculateTotalSnowLoad() {
+            const snowLoad = parseFloat(document.getElementById('snowLoad').value);
+            const angle = parseFloat(document.getElementById('angle').value);
+            const area = parseFloat(document.getElementById('area').value);
+            
+            if (isNaN(snowLoad) || isNaN(angle) || isNaN(area) || area <= 0) {
+                document.getElementById('totalSnowResult').innerText = 'Пожалуйста, введите корректные значения.';
+                return;
+            }
+            
+            const angleRad = angle * (Math.PI / 180);
+            const effectiveSnowLoad = snowLoad * Math.cos(angleRad);
+            const totalSnowLoad = effectiveSnowLoad * area;
+            document.getElementById('totalSnowResult').innerText = `Общая снеговая нагрузка: ${totalSnowLoad.toFixed(2)} кг`;
+            
+            calculateTotalLoad();
+        }
+        
+        function calculateWindLoad() {
+            const windSpeed = parseFloat(document.getElementById('windSpeed').value);
+            const windCoefficient = parseFloat(document.getElementById('windCoefficient').value);
+            const roofAreaWind = parseFloat(document.getElementById('roofAreaWind').value);
+            
+            if (isNaN(windSpeed) || isNaN(windCoefficient) || isNaN(roofAreaWind) || 
+                windSpeed <= 0 || windCoefficient <= 0 || roofAreaWind <= 0) {
+                document.getElementById('windResult').innerText = 'Пожалуйста, введите корректные значения.';
+                return;
+            }
+            
+            const windLoad = 0.5 * 1.2 * Math.pow(windSpeed, 2) * windCoefficient * roofAreaWind;
+            document.getElementById('windResult').innerText = `Ветровая нагрузка: ${windLoad.toFixed(2)} Н (${(windLoad / 9.81).toFixed(2)} кг)`;
+            
+            calculateTotalLoad();
+        }
+        
+        function calculateTotalLoad() {
+            const totalSnowElement = document.getElementById('totalSnowResult');
+            const windElement = document.getElementById('windResult');
+            const totalLoadElement = document.getElementById('totalLoadResult');
+            
+            let totalSnowLoad = 0;
+            let totalWindLoad = 0;
+            
+            if (totalSnowElement.innerText.includes('Общая снеговая нагрузка')) {
+                const snowText = totalSnowElement.innerText;
+                totalSnowLoad = parseFloat(snowText.split(': ')[1].split(' ')[0]);
+            }
+            
+            if (windElement.innerText.includes('Ветровая нагрузка')) {
+                const windText = windElement.innerText;
+                totalWindLoad = parseFloat(windText.split('(')[1].split(' ')[0]);
+            }
+            
+            if (totalSnowLoad > 0 || totalWindLoad > 0) {
+                const totalLoad = totalSnowLoad + totalWindLoad;
+                totalLoadElement.innerHTML = `
+                    Снеговая нагрузка: ${totalSnowLoad.toFixed(2)} кг<br>
+                    Ветровая нагрузка: ${totalWindLoad.toFixed(2)} кг<br>
+                    <strong>ОБЩАЯ НАГРУЗКА: ${totalLoad.toFixed(2)} кг</strong>
+                `;
+            }
+        }
+        
+        // Инициализация при загрузке страницы
+        window.onload = function() {
+            initThreeJS();
+            updateModel(); // Вычисляем начальные площади
+        };
+    </script>
+</body>
+</html>
